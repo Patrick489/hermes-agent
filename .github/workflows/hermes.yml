@@ -1,0 +1,32 @@
+
+name: Install and Test Hermes Agent
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install-hermes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl git ca-certificates
+
+      - name: Install Hermes Agent
+        run: |
+          curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use
+
+      - name: Verify Hermes installation
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          hermes --help
+          echo "Hermes installation test completed!"
