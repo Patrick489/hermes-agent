@@ -87,13 +87,14 @@ jobs:
           hermes chat --oneshot --verbose -q \
             "Perkenalkan dirimu sebagai Hermes AI Agent. Jawab dalam bahasa Indonesia."
 
+
       - name: Start Telegram Gateway
         run: |
           echo "================================"
-          echo "HERMES TELEGRAM GATEWAY ACTIVE"
+          echo "STARTING HERMES TELEGRAM GATEWAY"
           echo "Primary: Gemini"
           echo "Fallback: OpenRouter Free"
           echo "Auto Restart: Every 6 Hours"
           echo "================================"
 
-          hermes gateway
+          hermes gateway run --replace
