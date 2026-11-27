@@ -10,7 +10,7 @@ permissions:
 jobs:
   install-hermes:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
 
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -32,10 +32,9 @@ jobs:
       - name: Configure Gemini
         run: |
           mkdir -p "$HOME/.hermes"
-
           cat > "$HOME/.hermes/config.yaml" <<'YAML'
           model:
-            default: gemini-3.7-flash
+            default: gemini-4-hydrogen
             provider: gemini
             base_url: https://generativelanguage.googleapis.com/v1beta
           YAML
@@ -43,20 +42,27 @@ jobs:
       - name: Test Gemini API
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then
-            echo "GEMINI_API_KEY tidak ditemukan!"
+            echo "Gemini API Key tidak ditemukan"
             exit 1
           fi
 
-          curl --fail-with-body -sS \
+          curl --connect-timeout 15 \
+            --max-time 90 \
+            --fail-with-body \
+            -sS \
+            -X POST \
+            "https://generativelanguage.googleapis.com/v1beta/interactions" \
             -H "Content-Type: application/json" \
             -H "x-goog-api-key: $GEMINI_API_KEY" \
-            -X POST \
-            -d '{"contents":[{"parts":[{"text":"Balas hanya: Gemini berhasil terhubung."}]}]}' \
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent" \
+            -d '{
+              "model": "gemini-4-hydrogen",
+              "input": "Balas dengan kalimat: Gemini berhasil terhubung.",
+              "store": false
+            }' \
             -o gemini-response.json
 
-          python3 -c "import json; d=json.load(open('gemini-response.json')); print(d['candidates'][0]['content']['parts'][0]['text'])"
+          python3 -c "import json; print(json.dumps(json.load(open('gemini-response.json')), ensure_ascii=False)[:3000])"
 
-      - name: Verify Hermes configuration
+      - name: Verify Hermes
         run: |
           hermes doctor
