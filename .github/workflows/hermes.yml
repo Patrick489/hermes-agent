@@ -1,20 +1,28 @@
 
-name: Install and Test Hermes Agent
+name: Install and Run Hermes Agent
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
 
 permissions:
   contents: read
 
+concurrency:
+  group: hermes-telegram-gateway
+  cancel-in-progress: true
+
 jobs:
   install-hermes:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 350
 
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
 
     steps:
       - name: Checkout repository
@@ -30,27 +38,28 @@ jobs:
           curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Check API Keys
+      - name: Check API Keys and Telegram
         run: |
-          if [ -z "$GEMINI_API_KEY" ]; then
-            echo "Gemini API Key tidak ditemukan"
-            exit 1
-          fi
+          set -e
 
-          if [ -z "$OPENROUTER_API_KEY" ]; then
-            echo "OpenRouter API Key tidak ditemukan"
-            exit 1
-          fi
+          test -n "$GEMINI_API_KEY" || exit 1
+          test -n "$OPENROUTER_API_KEY" || exit 1
+          test -n "$TELEGRAM_BOT_TOKEN" || exit 1
+          test -n "$TELEGRAM_ALLOWED_USERS" || exit 1
 
-          echo "Kedua API Key berhasil ditemukan."
+          echo "All required secrets are available."
 
-      - name: Configure Hermes Providers
+      - name: Configure Hermes
         run: |
           mkdir -p "$HOME/.hermes"
 
-          printf 'GOOGLE_API_KEY=%s\n' "$GEMINI_API_KEY" > "$HOME/.hermes/.env"
-          printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" >> "$HOME/.hermes/.env"
-          printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER_API_KEY" >> "$HOME/.hermes/.env"
+          printf '%s\n' \
+            "GOOGLE_API_KEY=$GEMINI_API_KEY" \
+            "GEMINI_API_KEY=$GEMINI_API_KEY" \
+            "OPENROUTER_API_KEY=$OPENROUTER_API_KEY" \
+            "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN" \
+            "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USERS" \
+            > "$HOME/.hermes/.env"
 
           chmod 600 "$HOME/.hermes/.env"
 
@@ -67,21 +76,24 @@ jobs:
             min_switch_reset_seconds: 0
           YAML
 
-          echo "Gemini primary and OpenRouter fallback configured."
+          echo "Hermes configuration completed."
 
-      - name: Verify Fallback Configuration
+      - name: Verify Fallback
         run: |
           hermes fallback check
 
       - name: Test Hermes AI
         run: |
           hermes chat --oneshot --verbose -q \
-            "Perkenalkan dirimu sebagai Hermes AI Agent. Jawab dalam bahasa Indonesia. Sebutkan bahwa sistem Gemini dan OpenRouter sudah dikonfigurasi."
+            "Perkenalkan dirimu sebagai Hermes AI Agent. Jawab dalam bahasa Indonesia."
 
-      - name: Final Verification
+      - name: Start Telegram Gateway
         run: |
           echo "================================"
-          echo "HERMES AGENT TEST COMPLETED"
-          echo "Primary: Google Gemini"
+          echo "HERMES TELEGRAM GATEWAY ACTIVE"
+          echo "Primary: Gemini"
           echo "Fallback: OpenRouter Free"
+          echo "Auto Restart: Every 6 Hours"
           echo "================================"
+
+          hermes gateway
