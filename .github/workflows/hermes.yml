@@ -40,10 +40,8 @@ jobs:
       - name: Check API Keys and Telegram
         run: |
           set -e
-
-          test -n "$GEMINI_API_KEY" || exit 1
-          test -n "$OPENROUTER_API_KEY" || exit 1
-          test -n "$TELEGRAM_BOT_TOKEN" || exit 1
-          test -n "$TELEGRAM_ALLOWED_USERS" || exit 1
-
-          echo "All required secrets are a
+          test -n "$GEMINI_API_KEY"
+          test -n "$OPENROUTER_API_KEY"
+          test -n "$TELEGRAM_BOT_TOKEN"
+          test -n "$TELEGRAM_ALLOWED_USERS"
+          echo "All required secrets are available."
