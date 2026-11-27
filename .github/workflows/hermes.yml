@@ -12,21 +12,51 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install system dependencies
+      - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y curl git ca-certificates
+          sudo apt-get install -y curl git ca-certificates python3
 
-      - name: Install Hermes Agent
+      - name: Install Hermes
         run: |
           curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Verify Hermes installation
+      - name: Configure Gemini
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          hermes --help
-          echo "Hermes installation test completed!"
+          mkdir -p "$HOME/.hermes"
+
+          cat > "$HOME/.hermes/config.yaml" <<'YAML'
+          model:
+            default: gemini-3.7-flash
+            provider: gemini
+            base_url: https://generativelanguage.googleapis.com/v1beta
+          YAML
+
+      - name: Test Gemini API
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY tidak ditemukan!"
+            exit 1
+          fi
+
+          curl --fail-with-body -sS \
+            -H "Content-Type: application/json" \
+            -H "x-goog-api-key: $GEMINI_API_KEY" \
+            -X POST \
+            -d '{"contents":[{"parts":[{"text":"Balas hanya: Gemini berhasil terhubung."}]}]}' \
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent" \
+            -o gemini-response.json
+
+          python3 -c "import json; d=json.load(open('gemini-response.json')); print(d['candidates'][0]['content']['parts'][0]['text'])"
+
+      - name: Verify Hermes configuration
+        run: |
+          hermes doctor
