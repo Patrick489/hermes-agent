@@ -14,6 +14,7 @@ jobs:
 
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 
     steps:
       - name: Checkout repository
@@ -29,33 +30,58 @@ jobs:
           curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Configure Gemini API
+      - name: Check API Keys
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "Gemini API Key tidak ditemukan"
+            exit 1
+          fi
+
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "OpenRouter API Key tidak ditemukan"
+            exit 1
+          fi
+
+          echo "Kedua API Key berhasil ditemukan."
+
+      - name: Configure Hermes Providers
         run: |
           mkdir -p "$HOME/.hermes"
 
           printf 'GOOGLE_API_KEY=%s\n' "$GEMINI_API_KEY" > "$HOME/.hermes/.env"
+          printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" >> "$HOME/.hermes/.env"
+          printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER_API_KEY" >> "$HOME/.hermes/.env"
+
           chmod 600 "$HOME/.hermes/.env"
 
           cat > "$HOME/.hermes/config.yaml" <<'YAML'
           model:
-            default: gemini-3.7-flash
+            default: gemini-3-flash-preview
             provider: gemini
-            base_url: https://generativelanguage.googleapis.com/v1beta
+
+          fallback_providers:
+            - provider: openrouter
+              model: openrouter/free
+
+          fallback:
+            min_switch_reset_seconds: 0
           YAML
 
-          echo "Gemini configuration completed."
+          echo "Gemini primary and OpenRouter fallback configured."
 
-      - name: Check Hermes
-        continue-on-error: true
+      - name: Verify Fallback Configuration
         run: |
-          hermes doctor --fix
+          hermes fallback check
 
-      - name: Test Gemini with Hermes
+      - name: Test Hermes AI
         run: |
-          hermes chat --oneshot -q \
-            "Perkenalkan dirimu sebagai Hermes AI Agent. Jawab dalam bahasa Indonesia. Jika berhasil, katakan Gemini berhasil terhubung."
+          hermes chat --oneshot --verbose -q \
+            "Perkenalkan dirimu sebagai Hermes AI Agent. Jawab dalam bahasa Indonesia. Sebutkan bahwa sistem Gemini dan OpenRouter sudah dikonfigurasi."
 
-      - name: Final verification
+      - name: Final Verification
         run: |
-          echo "Hermes Agent installed successfully."
-          echo "Gemini connection test completed."
+          echo "================================"
+          echo "HERMES AGENT TEST COMPLETED"
+          echo "Primary: Google Gemini"
+          echo "Fallback: OpenRouter Free"
+          echo "================================"
