@@ -10,7 +10,7 @@ permissions:
 jobs:
   install-hermes:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -24,45 +24,50 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y curl git ca-certificates python3
 
-      - name: Install Hermes
+      - name: Install Hermes Agent
         run: |
           curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use
+
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Configure Gemini
+      - name: Check Hermes installation
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          hermes --version
+          hermes --help
+
+      - name: Configure Gemini API
         run: |
           mkdir -p "$HOME/.hermes"
+
+          printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" > "$HOME/.hermes/.env"
+
+          chmod 600 "$HOME/.hermes/.env"
+
           cat > "$HOME/.hermes/config.yaml" <<'YAML'
           model:
-            default: gemini-4-hydrogen
+            default: gemini-3-flash-preview
             provider: gemini
             base_url: https://generativelanguage.googleapis.com/v1beta
           YAML
 
-      - name: Test Gemini API
+          echo "Gemini configuration completed."
+
+      - name: Verify Hermes configuration
         run: |
-          if [ -z "$GEMINI_API_KEY" ]; then
-            echo "Gemini API Key tidak ditemukan"
-            exit 1
-          fi
-
-          curl --connect-timeout 15 \
-            --max-time 90 \
-            --fail-with-body \
-            -sS \
-            -X POST \
-            "https://generativelanguage.googleapis.com/v1beta/interactions" \
-            -H "Content-Type: application/json" \
-            -H "x-goog-api-key: $GEMINI_API_KEY" \
-            -d '{
-              "model": "gemini-4-hydrogen",
-              "input": "Balas dengan kalimat: Gemini berhasil terhubung.",
-              "store": false
-            }' \
-            -o gemini-response.json
-
-          python3 -c "import json; print(json.dumps(json.load(open('gemini-response.json')), ensure_ascii=False)[:3000])"
-
-      - name: Verify Hermes
-        run: |
+          export PATH="$HOME/.local/bin:$PATH"
           hermes doctor
+
+      - name: Test Hermes with Gemini
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+
+          hermes chat --oneshot \
+            --provider gemini \
+            --model gemini-3-flash-preview \
+            -q "Perkenalkan dirimu sebagai Hermes AI Agent. Balas dalam bahasa Indonesia dan katakan bahwa koneksi Gemini berhasil."
+
+      - name: Installation completed
+        run: |
+          echo "Hermes Agent installation test completed."
+          echo "Gemini provider test completed."
