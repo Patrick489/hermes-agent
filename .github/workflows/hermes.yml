@@ -45,3 +45,60 @@ jobs:
           test -n "$TELEGRAM_BOT_TOKEN"
           test -n "$TELEGRAM_ALLOWED_USERS"
           echo "All required secrets are available."
+
+      - name: Restore Hermes data
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.hermes
+            !~/.hermes/.env
+          key: hermes-data-${{ github.run_id }}
+          restore-keys: |
+            hermes-data-
+
+      - name: Configure Hermes
+        run: |
+          mkdir -p "$HOME/.hermes"
+
+          printf '%s\n' \
+            "GOOGLE_API_KEY=$GEMINI_API_KEY" \
+            "GEMINI_API_KEY=$GEMINI_API_KEY" \
+            "OPENROUTER_API_KEY=$OPENROUTER_API_KEY" \
+            "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN" \
+            "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USERS" \
+            > "$HOME/.hermes/.env"
+
+          chmod 600 "$HOME/.hermes/.env"
+
+          cat > "$HOME/.hermes/config.yaml" <<'YAML'
+          model:
+            default: gemini-3-flash-preview
+            provider: gemini
+
+          fallback_providers:
+            - provider: openrouter
+              model: openrouter/free
+
+          fallback:
+            min_switch_reset_seconds: 0
+          YAML
+
+          echo "Hermes configuration completed."
+
+      - name: Verify Fallback
+        run: |
+          hermes fallback check
+
+      - name: Start Telegram Gateway
+        run: |
+          echo "STARTING HERMES TELEGRAM GATEWAY"
+          timeout 335m hermes gateway run --replace || true
+
+      - name: Save Hermes data
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.hermes
+            !~/.hermes/.env
+          key: hermes-data-${{ github.run_id }}
