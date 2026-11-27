@@ -1,4 +1,3 @@
-
 name: Install and Run Hermes Agent
 
 on:
@@ -47,54 +46,4 @@ jobs:
           test -n "$TELEGRAM_BOT_TOKEN" || exit 1
           test -n "$TELEGRAM_ALLOWED_USERS" || exit 1
 
-          echo "All required secrets are available."
-
-      - name: Configure Hermes
-        run: |
-          mkdir -p "$HOME/.hermes"
-
-          printf '%s\n' \
-            "GOOGLE_API_KEY=$GEMINI_API_KEY" \
-            "GEMINI_API_KEY=$GEMINI_API_KEY" \
-            "OPENROUTER_API_KEY=$OPENROUTER_API_KEY" \
-            "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN" \
-            "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USERS" \
-            > "$HOME/.hermes/.env"
-
-          chmod 600 "$HOME/.hermes/.env"
-
-          cat > "$HOME/.hermes/config.yaml" <<'YAML'
-          model:
-            default: gemini-3-flash-preview
-            provider: gemini
-
-          fallback_providers:
-            - provider: openrouter
-              model: openrouter/free
-
-          fallback:
-            min_switch_reset_seconds: 0
-          YAML
-
-          echo "Hermes configuration completed."
-
-      - name: Verify Fallback
-        run: |
-          hermes fallback check
-
-      - name: Test Hermes AI
-        run: |
-          hermes chat --oneshot --verbose -q \
-            "Perkenalkan dirimu sebagai Hermes AI Agent. Jawab dalam bahasa Indonesia."
-
-
-      - name: Start Telegram Gateway
-        run: |
-          echo "================================"
-          echo "STARTING HERMES TELEGRAM GATEWAY"
-          echo "Primary: Gemini"
-          echo "Fallback: OpenRouter Free"
-          echo "Auto Restart: Every 6 Hours"
-          echo "================================"
-
-          hermes gateway run --replace
+          echo "All required secrets are a
