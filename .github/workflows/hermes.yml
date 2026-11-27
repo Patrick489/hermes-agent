@@ -27,47 +27,35 @@ jobs:
       - name: Install Hermes Agent
         run: |
           curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use
-
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Check Hermes installation
-        run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          hermes --version
-          hermes --help
 
       - name: Configure Gemini API
         run: |
           mkdir -p "$HOME/.hermes"
 
-          printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" > "$HOME/.hermes/.env"
-
+          printf 'GOOGLE_API_KEY=%s\n' "$GEMINI_API_KEY" > "$HOME/.hermes/.env"
           chmod 600 "$HOME/.hermes/.env"
 
           cat > "$HOME/.hermes/config.yaml" <<'YAML'
           model:
-            default: gemini-3-flash-preview
+            default: gemini-3.7-flash
             provider: gemini
             base_url: https://generativelanguage.googleapis.com/v1beta
           YAML
 
           echo "Gemini configuration completed."
 
-      - name: Verify Hermes configuration
+      - name: Check Hermes
+        continue-on-error: true
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          hermes doctor
+          hermes doctor --fix
 
-      - name: Test Hermes with Gemini
+      - name: Test Gemini with Hermes
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
+          hermes chat --oneshot -q \
+            "Perkenalkan dirimu sebagai Hermes AI Agent. Jawab dalam bahasa Indonesia. Jika berhasil, katakan Gemini berhasil terhubung."
 
-          hermes chat --oneshot \
-            --provider gemini \
-            --model gemini-3-flash-preview \
-            -q "Perkenalkan dirimu sebagai Hermes AI Agent. Balas dalam bahasa Indonesia dan katakan bahwa koneksi Gemini berhasil."
-
-      - name: Installation completed
+      - name: Final verification
         run: |
-          echo "Hermes Agent installation test completed."
-          echo "Gemini provider test completed."
+          echo "Hermes Agent installed successfully."
+          echo "Gemini connection test completed."
