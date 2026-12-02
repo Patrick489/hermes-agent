@@ -100,5 +100,6 @@ jobs:
         with:
           path: |
             ~/.hermes
+            !~/.hermes/hermes-agent
             !~/.hermes/.env
           key: hermes-data-${{ github.run_id }}
