@@ -46,15 +46,7 @@ jobs:
           test -n "$TELEGRAM_ALLOWED_USERS"
           echo "All required secrets are available."
 
-      - name: Restore Hermes data
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.hermes
-            !~/.hermes/.env
-          key: hermes-data-${{ github.run_id }}
-          restore-keys: |
-            hermes-data-
+
 
       - name: Configure Hermes
         run: |
